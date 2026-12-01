@@ -498,7 +498,9 @@ function toast(msg, type){
   el.textContent = msg;
   el.className = 'show ' + (type || 'ok');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function(){ el.className = ''; }, 2200);
+  // Longer display for warnings/errors
+  var dur = (type === 'err') ? 5000 : 2800;
+  toastTimer = setTimeout(function(){ el.className = ''; }, dur);
 }
 
 /* ============================================================
@@ -590,11 +592,64 @@ function makeDraggable(card, arr, idx, onReorder){
 }
 
 /* ============================================================
-   FILE → BASE64
+   FILE → BASE64 (with image compression via Canvas)
    ============================================================ */
+
+var IMG_MAX_PX  = 1600;   // longest side, pixels
+var IMG_QUALITY = 0.82;   // JPEG quality 0–1
+var IMG_MAX_MB  = 0.5;    // skip compression if already under this size (MB)
+
 function fileToDataURL(file, cb){
+  // Non-image files (video, PDF) — pass through unchanged
+  if(!file.type.startsWith('image/')){
+    var reader = new FileReader();
+    reader.onload = function(e){ cb(e.target.result); };
+    reader.readAsDataURL(file);
+    return;
+  }
+
+  // Already small — skip compression
+  if(file.size < IMG_MAX_MB * 1024 * 1024){
+    var reader = new FileReader();
+    reader.onload = function(e){ cb(e.target.result); };
+    reader.readAsDataURL(file);
+    return;
+  }
+
+  // Show processing indicator
+  toast('Compressing image…');
+
+  // Compress via Canvas
   var reader = new FileReader();
-  reader.onload = function(e){ cb(e.target.result); };
+  reader.onload = function(e){
+    var img = new Image();
+    img.onload = function(){
+      var w = img.naturalWidth;
+      var h = img.naturalHeight;
+      var scale = Math.min(1, IMG_MAX_PX / Math.max(w, h));
+      var nw = Math.round(w * scale);
+      var nh = Math.round(h * scale);
+
+      var canvas = document.createElement('canvas');
+      canvas.width  = nw;
+      canvas.height = nh;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, nw, nh);
+
+      var compressed = canvas.toDataURL('image/jpeg', IMG_QUALITY);
+
+      var origKB = Math.round(file.size / 1024);
+      var newKB  = Math.round(compressed.length * 0.75 / 1024); // base64 → bytes est.
+      toast('Compressed: ' + origKB + ' KB → ' + newKB + ' KB');
+
+      cb(compressed);
+    };
+    img.onerror = function(){
+      // Fallback: use original if canvas fails
+      cb(e.target.result);
+    };
+    img.src = e.target.result;
+  };
   reader.readAsDataURL(file);
 }
 
@@ -1381,8 +1436,15 @@ document.getElementById('file-image').addEventListener('change', function(e){
 document.getElementById('file-video').addEventListener('change', function(e){
   var arr = this._target;
   var onDone = this._onDone;
-  if(!e.target.files[0]) return;
-  fileToDataURL(e.target.files[0], function(dataURL){
+  var file = e.target.files[0];
+  if(!file) return;
+  var mb = (file.size / 1024 / 1024).toFixed(1);
+  if(file.size > 30 * 1024 * 1024){
+    toast('Video is ' + mb + ' MB — browsers cannot compress video. Use HandBrake or iMovie to reduce size before uploading.', 'err');
+  } else if(file.size > 10 * 1024 * 1024){
+    toast('Video: ' + mb + ' MB — consider compressing for faster loading');
+  }
+  fileToDataURL(file, function(dataURL){
     arr.push(dataURL);
     if(onDone) onDone();
   });
