@@ -121,12 +121,29 @@
       slides.push(slide);
     });
 
+    function preloadNeighbours(idx){
+      [-1, 1, 2].forEach(function(offset){
+        var ni = (idx + offset + slides.length) % slides.length;
+        var s = slides[ni];
+        if(s.classList.contains('active')) return;
+        var img = s.querySelector('img');
+        if(img && img.loading === 'lazy') img.loading = 'eager';
+        if(!s.classList.contains('preloaded')) s.classList.add('preloaded');
+      });
+    }
+
     function goTo(n){
       slides[current].classList.remove('active');
+      slides[current].classList.remove('preloaded');
       current = (n + slides.length) % slides.length;
+      slides[current].classList.remove('preloaded');
       slides[current].classList.add('active');
       counterEl.textContent = (current + 1) + ' / ' + slides.length;
+      preloadNeighbours(current);
     }
+
+    // preload neighbours on init
+    preloadNeighbours(0);
 
     var prevBtn = document.createElement('button');
     prevBtn.className = 'pub-btn pub-prev';

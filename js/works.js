@@ -65,6 +65,12 @@
     if (worksPopup) worksPopup.classList.remove('show');
   }
 
+  // On mobile, Notes is hidden — redirect #notes hash to #works
+  var isMobilePane = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  if(isMobilePane && window.location.hash === '#notes'){
+    window.location.replace(window.location.pathname + '#works');
+  }
+
   // ---- Pane switching — instant hide, fade-in only ----
   // No fade-out timeout: avoids the "wrong pane flash" on browser back/forward.
   function showPane() {

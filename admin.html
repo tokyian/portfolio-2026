@@ -416,10 +416,12 @@ input[type=file]{ display: none; }
 <div id="toast"></div>
 
 <!-- Hidden file inputs -->
-<input type="file" id="file-image"   accept="image/*" multiple>
-<input type="file" id="file-video"   accept="video/*">
+<input type="file" id="file-image"    accept="image/*" multiple>
+<input type="file" id="file-video"    accept="video/*">
 <input type="file" id="file-note-img" accept="image/*">
 <input type="file" id="file-archive"  accept="image/*" multiple>
+<input type="file" id="file-preview"  accept="image/*">
+<input type="file" id="file-cv"       accept="application/pdf">
 
 <script src="js/admin-store.js"></script>
 <script src="js/works-data.js"></script>
@@ -457,9 +459,12 @@ function buildDefaultAbout(){
       { date: "2021–2025", text: "Royal Academy of Art, The Hague, Netherlands Photography" },
       { date: "2010–2014", text: "Saint Petersburg State University, Russia Bachelor of Laws" }
     ],
-    email:     "anastasiatroshkova@gmail.com",
-    instagram: "https://www.instagram.com/anastasia.troshkova/",
-    arena:     "https://www.are.na/anastasia-troshkova/unfounded-reasoning"
+    email:  "anastasiatroshkova@gmail.com",
+    socials: [
+      { label: "Instagram", url: "https://www.instagram.com/anastasia.troshkova/" },
+      { label: "Are.na",    url: "https://www.are.na/anastasia-troshkova/unfounded-reasoning" }
+    ],
+    cv: null   // base64 data URL of PDF, or null to keep the original file
   };
 }
 
@@ -676,6 +681,9 @@ function buildWorkCard(work, idx){
   // Videos
   body.appendChild(mediaSection(work, 'videos', idx));
 
+  // Preview image (hover on Selected Works)
+  body.appendChild(previewSection(work));
+
   // Delete work
   var del = document.createElement('div');
   del.style.marginTop = '16px';
@@ -695,6 +703,52 @@ function buildWorkCard(work, idx){
   makeDraggable(card, state.works, idx, function(){ renderTab('works'); });
 
   return card;
+}
+
+function previewSection(work){
+  var wrap = document.createElement('div');
+  wrap.className = 'field';
+  var lbl = document.createElement('label');
+  lbl.textContent = 'Hover preview (Selected Works)';
+  wrap.appendChild(lbl);
+
+  var hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.style.marginBottom = '8px';
+  hint.textContent = 'Shows when cursor hovers the work title. If empty, uses the first photo.';
+  wrap.appendChild(hint);
+
+  var row = document.createElement('div');
+  row.style.display = 'flex'; row.style.gap = '10px'; row.style.alignItems = 'center';
+
+  var thumb = document.createElement('div');
+  thumb.style.cssText = 'width:80px;height:60px;border:1px solid var(--border);overflow:hidden;flex-shrink:0';
+  var thumbImg = document.createElement('img');
+  thumbImg.style.cssText = 'width:100%;height:100%;object-fit:cover';
+  thumbImg.src = work.preview || (work.images && work.images[0]) || '';
+  thumb.appendChild(thumbImg);
+
+  var pickBtn = mkBtn(work.preview ? '↑ Replace preview' : '↑ Set custom preview', function(){
+    var inp = document.getElementById('file-preview');
+    inp._work = work;
+    inp._thumbImg = thumbImg;
+    inp._pickBtn = pickBtn;
+    inp.value = ''; inp.click();
+  });
+  pickBtn.className = 'btn btn-sm';
+
+  var clearBtn = mkBtn('✕ Use first photo', function(){
+    work.preview = null;
+    thumbImg.src = work.images && work.images[0] ? work.images[0] : '';
+    clearBtn.style.display = 'none';
+    pickBtn.textContent = '↑ Set custom preview';
+  });
+  clearBtn.className = 'btn btn-sm btn-red';
+  clearBtn.style.display = work.preview ? 'inline-flex' : 'none';
+
+  row.appendChild(thumb); row.appendChild(pickBtn); row.appendChild(clearBtn);
+  wrap.appendChild(row);
+  return wrap;
 }
 
 function mediaSection(work, key, workIdx){
@@ -1096,12 +1150,89 @@ function renderAbout(container){
   // ---- Contact ----
   container.appendChild(sectionLabel('Contact'));
   container.appendChild(field('Email', textInput(ab, 'email')));
-  container.appendChild(field('Instagram URL', textInput(ab, 'instagram')));
-  container.appendChild(field('Are.na URL', textInput(ab, 'arena')));
+
+  // ---- Social links (dynamic) ----
+  container.appendChild(sectionLabel('Social links'));
+  if(!ab.socials) ab.socials = [];
+  var socialsList = document.createElement('div');
+  container.appendChild(socialsList);
+
+  function refreshSocials(){
+    socialsList.innerHTML = '';
+    ab.socials.forEach(function(s, i){
+      var row = document.createElement('div');
+      row.className = 'list-row';
+
+      var labelIn = document.createElement('input');
+      labelIn.type = 'text'; labelIn.style.flex = '0 0 110px';
+      labelIn.value = s.label; labelIn.placeholder = 'Label (e.g. Instagram)';
+      labelIn.addEventListener('input', function(){ s.label = labelIn.value; });
+
+      var urlIn = document.createElement('input');
+      urlIn.type = 'text'; urlIn.value = s.url; urlIn.placeholder = 'https://…';
+      urlIn.addEventListener('input', function(){ s.url = urlIn.value; });
+
+      var rm = mkBtn('✕', function(){ ab.socials.splice(i,1); refreshSocials(); });
+      rm.className = 'btn btn-red btn-sm';
+
+      row.appendChild(labelIn); row.appendChild(urlIn); row.appendChild(rm);
+      socialsList.appendChild(row);
+    });
+    var addSoc = mkBtn('+ Add link', function(){
+      ab.socials.push({ label: '', url: '' }); refreshSocials();
+    });
+    addSoc.className = 'btn btn-sm';
+    addSoc.style.marginTop = '4px';
+    socialsList.appendChild(addSoc);
+  }
+  refreshSocials();
+
+  container.appendChild(hr());
+
+  // ---- CV PDF ----
+  container.appendChild(sectionLabel('CV PDF'));
+  var cvWrap = document.createElement('div');
+  cvWrap.className = 'field';
+
+  var cvStatus = document.createElement('p');
+  cvStatus.style.cssText = 'font-size:11px;color:var(--soft);margin-bottom:10px';
+  cvStatus.textContent = ab.cv ? 'Custom CV loaded (from admin)' : 'Using original CV_Anastasia_Troshkova.pdf';
+  cvWrap.appendChild(cvStatus);
+
+  var cvBtnRow = document.createElement('div');
+  cvBtnRow.style.display = 'flex'; cvBtnRow.style.gap = '10px';
+
+  var cvUpBtn = mkBtn('↑ Upload new CV (PDF)', function(){
+    var inp = document.getElementById('file-cv');
+    inp.value = ''; inp.click();
+  });
+  cvUpBtn.className = 'btn btn-sm btn-yellow';
+
+  var cvClearBtn = mkBtn('✕ Remove custom CV', function(){
+    ab.cv = null;
+    cvStatus.textContent = 'Using original CV_Anastasia_Troshkova.pdf';
+    cvClearBtn.style.display = 'none';
+  });
+  cvClearBtn.className = 'btn btn-sm btn-red';
+  cvClearBtn.style.display = ab.cv ? 'inline-flex' : 'none';
+
+  document.getElementById('file-cv').addEventListener('change', function(e){
+    if(!e.target.files[0]) return;
+    fileToDataURL(e.target.files[0], function(dataURL){
+      ab.cv = dataURL;
+      cvStatus.textContent = 'Custom CV loaded: ' + e.target.files[0].name;
+      cvClearBtn.style.display = 'inline-flex';
+      toast('CV loaded — save to apply');
+    });
+  });
+
+  cvBtnRow.appendChild(cvUpBtn); cvBtnRow.appendChild(cvClearBtn);
+  cvWrap.appendChild(cvBtnRow);
+  container.appendChild(cvWrap);
 
   var hint = document.createElement('p');
   hint.className = 'hint';
-  hint.textContent = 'After saving, About page changes apply immediately via localStorage. For permanent changes, use "Export JS files" and patch about.html manually.';
+  hint.textContent = 'Save → changes apply on the site immediately via localStorage.';
   container.appendChild(hint);
 
   // ---- Reset ----
@@ -1121,12 +1252,25 @@ function factRow(item, i, arr, refresh){
   textIn.type = 'text'; textIn.value = item.text; textIn.placeholder = 'Text';
   textIn.addEventListener('input', function(){ item.text = textIn.value; });
 
+  var up = mkBtn('↑', function(){
+    if(i === 0) return;
+    arr.splice(i - 1, 0, arr.splice(i, 1)[0]); refresh();
+  });
+  up.className = 'btn btn-sm'; up.title = 'Move up';
+
+  var dn = mkBtn('↓', function(){
+    if(i === arr.length - 1) return;
+    arr.splice(i + 1, 0, arr.splice(i, 1)[0]); refresh();
+  });
+  dn.className = 'btn btn-sm'; dn.title = 'Move down';
+
   var rm = mkBtn('✕', function(){
     arr.splice(i, 1); refresh();
   });
   rm.className = 'btn btn-red btn-sm'; rm.title = 'Remove';
 
-  row.appendChild(dateIn); row.appendChild(textIn); row.appendChild(rm);
+  row.appendChild(dateIn); row.appendChild(textIn);
+  row.appendChild(up); row.appendChild(dn); row.appendChild(rm);
   return row;
 }
 
@@ -1241,6 +1385,19 @@ document.getElementById('file-video').addEventListener('change', function(e){
   fileToDataURL(e.target.files[0], function(dataURL){
     arr.push(dataURL);
     if(onDone) onDone();
+  });
+});
+
+document.getElementById('file-preview').addEventListener('change', function(e){
+  var work    = this._work;
+  var thumbImg = this._thumbImg;
+  var pickBtn  = this._pickBtn;
+  if(!e.target.files[0] || !work) return;
+  fileToDataURL(e.target.files[0], function(dataURL){
+    work.preview = dataURL;
+    if(thumbImg) thumbImg.src = dataURL;
+    if(pickBtn)  pickBtn.textContent = '↑ Replace preview';
+    toast('Preview image set');
   });
 });
 

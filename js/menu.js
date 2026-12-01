@@ -6,8 +6,12 @@
 
   var page = (window.location.pathname.split('/').pop() || '').toLowerCase();
 
-  // CV: opens the CV on Google Drive (in a new tab).
+  // CV: use admin-uploaded version if available, otherwise default file
   var CV_URL = 'CV_Anastasia_Troshkova.pdf';
+  if(window.AdminStore){
+    var _ab = AdminStore.load(AdminStore.KEYS.about);
+    if(_ab && _ab.cv) CV_URL = _ab.cv;
+  }
 
   function menuLink(label, href, key){
     var a = document.createElement('a');
@@ -18,9 +22,13 @@
     return a;
   }
 
+  var isMobile = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
   nav.appendChild(menuLink('About', 'about.html', 'about'));
   nav.appendChild(menuLink('Selected Works', 'works.html#works', 'works'));
-  nav.appendChild(menuLink('Notes', 'works.html#notes', 'notes'));
+  if(!isMobile){
+    nav.appendChild(menuLink('Notes', 'works.html#notes', 'notes'));
+  }
   nav.appendChild(menuLink('Archive', 'archive.html', 'archive'));
 
   var cv = menuLink('CV', CV_URL, 'cv');

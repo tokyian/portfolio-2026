@@ -936,6 +936,10 @@ html.has-dot-cursor *{
   #works-popup,
   #menu-hover-img{ display: none !important; }
 
+  /* Notes pane hidden on mobile */
+  #pane-notes{ display: none !important; }
+  /* If someone lands on #notes hash — redirect to works */
+
   /* ============================================================
      Hero (index.html) — film scrolls via page scroll
      hero is position:fixed, pinwrap is tall
@@ -1098,6 +1102,18 @@ html.has-dot-cursor *{
 }
 .pub-slide.active{
   display: block;
+}
+.pub-slide.preloaded{
+  /* hidden but loaded — keeps image in memory for instant switch */
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
 }
 .pub-slide img{
   display: block;

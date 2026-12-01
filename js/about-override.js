@@ -66,19 +66,50 @@
 
   // ---- Contact ----
   var contactCol = document.querySelector('.about-col-contact');
-  if(contactCol && (data.email || data.instagram || data.arena)){
-    var emailP = contactCol.querySelector('.about-text');
-    if(emailP && data.email){
-      var emailA = emailP.querySelector('a');
-      if(emailA){ emailA.href = 'mailto:' + data.email; emailA.textContent = data.email; }
+  if(contactCol){
+    // Email
+    if(data.email){
+      var emailP = contactCol.querySelector('.about-text');
+      if(emailP){
+        var emailA = emailP.querySelector('a');
+        if(emailA){ emailA.href = 'mailto:' + data.email; emailA.textContent = data.email; }
+      }
     }
-    // Instagram / Are.na links
-    var linkPs = contactCol.querySelectorAll('.about-text');
-    if(linkPs[1]){
-      var links = linkPs[1].querySelectorAll('a');
-      if(links[0] && data.instagram){ links[0].href = data.instagram; }
-      if(links[1] && data.arena)    { links[1].href = data.arena; }
+    // Social links — rebuild dynamically
+    if(data.socials && data.socials.length){
+      var linkPs = contactCol.querySelectorAll('.about-text');
+      var socialP = linkPs[1];
+      if(socialP){
+        socialP.innerHTML = '';
+        data.socials.forEach(function(s, i){
+          var a = document.createElement('a');
+          a.className = 'text-link';
+          a.href = s.url; a.textContent = s.label;
+          a.target = '_blank'; a.rel = 'noopener';
+          socialP.appendChild(a);
+          if(i < data.socials.length - 1) socialP.appendChild(document.createElement('br'));
+        });
+        // CV link
+        var cvHref = data.cv ? data.cv : 'CV_Anastasia_Troshkova.pdf';
+        var br = document.createElement('br');
+        var cvA = document.createElement('a');
+        cvA.className = 'text-link'; cvA.href = cvHref;
+        cvA.textContent = 'CV'; cvA.target = '_blank'; cvA.rel = 'noopener';
+        socialP.appendChild(br); socialP.appendChild(cvA);
+      }
     }
+  }
+
+  // ---- CV in menu ----
+  if(data.cv){
+    // Override CV link in menu after it renders
+    document.addEventListener('DOMContentLoaded', function(){
+      var cvLink = document.querySelector('.menu-link[data-key="cv"]');
+      if(cvLink) cvLink.href = data.cv;
+    });
+    // Also try immediately
+    var cvLink = document.querySelector('.menu-link[data-key="cv"]');
+    if(cvLink) cvLink.href = data.cv;
   }
 
   function esc(str){
